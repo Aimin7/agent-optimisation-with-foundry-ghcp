@@ -58,8 +58,7 @@ save_outputs() {
       AZURE_CONTAINER_APPS_ENV_NAME
       AZURE_CONTAINER_REGISTRY_ENDPOINT
       AZURE_CONTAINER_REGISTRY_NAME
-      WEB_MANAGED_IDENTITY_CLIENT_ID
-      WEB_MANAGED_IDENTITY_RESOURCE_ID
+      WEB_CONTAINER_APP_RESOURCE_ID
       WEB_URL
     )
   fi
@@ -112,15 +111,19 @@ trap 'rm -f "$role_definitions_file"' EXIT
 subscription_id="$(az account show --query id -o tsv)"
 web_resource_id="/subscriptions/$subscription_id/resourceGroups/$resource_group/providers/Microsoft.App/containerApps/contoso-travel-web"
 web_image="$(az rest --method get --url "https://management.azure.com$web_resource_id?api-version=2024-03-01" --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)"
+placeholder_image='mcr.microsoft.com/k8se/quickstart:latest'
 configure_registry=false
 deploy_web_resources=true
 if [[ "$mode" == "agent-only" ]]; then
   deploy_web_resources=false
 fi
 if [[ -n "$web_image" ]]; then
-  configure_registry=true
+  # A failed bootstrap can leave a placeholder app without its AcrPull assignment.
+  if [[ "$mode" != "start-web" || "$web_image" != "$placeholder_image" ]]; then
+    configure_registry=true
+  fi
 else
-  web_image='mcr.microsoft.com/k8se/quickstart:latest'
+  web_image="$placeholder_image"
 fi
 
 az rest --method get --url "https://management.azure.com/subscriptions/$subscription_id/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01" --query value -o json > "$role_definitions_file"

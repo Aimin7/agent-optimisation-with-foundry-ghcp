@@ -101,7 +101,6 @@ services:
             remoteBuild: true
         env:
             APPLICATIONINSIGHTS_CONNECTION_STRING: ${APPLICATIONINSIGHTS_CONNECTION_STRING}
-            AZURE_CLIENT_ID: ${WEB_MANAGED_IDENTITY_CLIENT_ID}
             CONTOSO_AGENT_NAME: contoso-travel
             CONTOSO_CONFIGURATION: ${CONTOSO_CONFIGURATION}
             CONTOSO_FIXTURES_DIR: /app/data/fixtures

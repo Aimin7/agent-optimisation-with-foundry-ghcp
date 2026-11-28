@@ -340,6 +340,22 @@ Supplemental Bicep now reuses the provider's resources from `AZURE_APPLICATION_I
 
 <br/>
 
+## Portal user-assigned managed identity creation fails
+
+### Symptom
+
+The supplemental deployment fails on `Microsoft.ManagedIdentity/userAssignedIdentities` with `BadRequest: Bad request.` Direct CLI creation can return the same error, even without tags or in another region.
+
+### Recovery
+
+The generic response does not establish a tenant restriction or a specific root cause. If provider registration checks and direct creation still fail, retain the request correlation ID and timestamps for Azure support rather than repeatedly creating probe resources.
+
+The portal now uses the Container App's system-assigned identity, avoiding a separate user-assigned identity resource. Setup creates the app with a public placeholder image, grants its identity registry, Foundry, and telemetry access, then deploys the private portal image. It no longer sets `AZURE_CLIENT_ID`; validation reads `identity.principalId` from `WEB_CONTAINER_APP_RESOURCE_ID`.
+
+This is an alternative deployment path, not a confirmed fix for the original service error. System-assigned identity creation must still succeed in the subscription. Resume the existing environment with `infra/02-setup.sh --suffix NNNNNN`; the active Hosted Agent v1 is reused.
+
+<br/>
+
 ## Placeholder web revision reports Activation failed
 
 ### Symptom

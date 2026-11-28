@@ -100,17 +100,11 @@ resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = if (depl
   }
 }
 
-resource webIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (deployWebResources) {
-  name: 'id-brk330-web-${suffix}'
-  location: location
-  tags: tags
-}
-
 resource webRegistryReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployWebResources) {
   scope: registry
-  name: guid(registry.id, webIdentity!.id, acrPullRoleId)
+  name: guid(registry.id, web!.id, acrPullRoleId)
   properties: {
-    principalId: webIdentity!.properties.principalId
+    principalId: web!.identity.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
   }
@@ -128,9 +122,9 @@ resource projectFoundryUser 'Microsoft.Authorization/roleAssignments@2022-04-01'
 
 resource webAgentConsumer 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployWebResources) {
   scope: project
-  name: guid(project.id, webIdentity!.id, foundryAgentConsumerRoleId)
+  name: guid(project.id, web!.id, foundryAgentConsumerRoleId)
   properties: {
-    principalId: webIdentity!.properties.principalId
+    principalId: web!.identity.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', foundryAgentConsumerRoleId)
   }
@@ -138,9 +132,9 @@ resource webAgentConsumer 'Microsoft.Authorization/roleAssignments@2022-04-01' =
 
 resource webFoundryUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployWebResources) {
   scope: foundry
-  name: guid(foundry.id, webIdentity!.id, foundryUserRoleId)
+  name: guid(foundry.id, web!.id, foundryUserRoleId)
   properties: {
-    principalId: webIdentity!.properties.principalId
+    principalId: web!.identity.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', foundryUserRoleId)
   }
@@ -158,9 +152,9 @@ resource deploymentPrincipalProjectManager 'Microsoft.Authorization/roleAssignme
 
 resource webMetricsPublisher 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployWebResources) {
   scope: appInsights
-  name: guid(appInsights.id, webIdentity!.id, monitoringMetricsPublisherRoleId)
+  name: guid(appInsights.id, web!.id, monitoringMetricsPublisherRoleId)
   properties: {
-    principalId: webIdentity!.properties.principalId
+    principalId: web!.identity.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', monitoringMetricsPublisherRoleId)
   }
@@ -234,17 +228,11 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = i
 resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployWebResources) {
   name: 'contoso-travel-web'
   location: location
-  dependsOn: [
-    webRegistryReader
-  ]
   tags: union(tags, {
     'azd-service-name': 'web'
   })
   identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${webIdentity!.id}': {}
-    }
+    type: 'SystemAssigned'
   }
   properties: {
     managedEnvironmentId: containerEnvironment.id
@@ -259,7 +247,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployWebResources) 
       registries: configureRegistry ? [
         {
           server: registry!.properties.loginServer
-          identity: webIdentity!.id
+          identity: 'system'
         }
       ] : []
     }
@@ -273,7 +261,6 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployWebResources) 
             memory: '1.0Gi'
           }
           env: [
-            { name: 'AZURE_CLIENT_ID', value: webIdentity!.properties.clientId }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
             { name: 'AZURE_AI_PROJECT_ENDPOINT', value: 'https://${foundry.name}.services.ai.azure.com/api/projects/${project.name}' }
             { name: 'CONTOSO_AGENT_NAME', value: 'contoso-travel' }
@@ -297,6 +284,5 @@ output AZURE_CONTAINER_REGISTRY_ENDPOINT string = deployWebResources ? registry!
 output AZURE_CONTAINER_REGISTRY_NAME string = deployWebResources ? registry!.name : ''
 output AZURE_MONITOR_APP_INSIGHTS_NAME string = appInsights.name
 output AZURE_MONITOR_LOG_ANALYTICS_NAME string = logAnalytics.name
-output WEB_MANAGED_IDENTITY_CLIENT_ID string = deployWebResources ? webIdentity!.properties.clientId : ''
-output WEB_MANAGED_IDENTITY_RESOURCE_ID string = deployWebResources ? webIdentity!.id : ''
+output WEB_CONTAINER_APP_RESOURCE_ID string = deployWebResources ? web!.id : ''
 output WEB_URL string = deployWebResources ? 'https://${web!.properties.configuration.ingress.fqdn}' : ''

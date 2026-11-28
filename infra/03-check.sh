@@ -52,7 +52,7 @@ if [[ "$resource_group" == "rg-brk330-concierge" || ! "$resource_group" =~ ^rg-a
 fi
 
 web_url="$(azd env get-value WEB_URL)"
-web_identity="$(azd env get-value WEB_MANAGED_IDENTITY_RESOURCE_ID)"
+web_resource_id="$(azd env get-value WEB_CONTAINER_APP_RESOURCE_ID)"
 app_insights="$(azd env get-value AZURE_MONITOR_APP_INSIGHTS_NAME)"
 subscription_id="$(az account show --query id -o tsv)"
 foundry_account="$(azd env get-value AZURE_AI_ACCOUNT_NAME)"
@@ -89,9 +89,12 @@ rm -f "$health_file"
 
 web_principal_id="$(az rest \
   --method get \
-  --url "https://management.azure.com$web_identity?api-version=2023-01-31" \
-  --query properties.principalId \
+  --url "https://management.azure.com$web_resource_id?api-version=2024-03-01" \
+  --query identity.principalId \
   -o tsv)"
+if [[ -z "$web_principal_id" ]]; then
+  not_ready 4 'Web Container App is missing its system-assigned managed identity.'
+fi
 assignment_count="$(az rest \
   --method get \
   --url "https://management.azure.com/subscriptions/$subscription_id/resourceGroups/$resource_group/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&\$filter=principalId%20eq%20'$web_principal_id'" \

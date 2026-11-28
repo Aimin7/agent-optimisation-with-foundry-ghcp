@@ -14,10 +14,12 @@ The assignments follow the current [Microsoft Foundry RBAC guidance](https://lea
 | Hosted Agent version identity | Foundry project/model access | Provider-assigned roles | Invoke configured models/tools. Each immutable version receives its platform identity and provider access. |
 | Hosted Agent version identity | Application Insights | Monitoring Reader | Let Insights correlate/read the agent's monitoring evidence. |
 | Hosted Agent version identity | Application Insights | Monitoring Metrics Publisher | Emit telemetry when Entra-based monitoring authorization is used. |
-| FastAPI user-assigned identity | Foundry project | Foundry Agent Consumer | Invoke `contoso-travel` without broader development access. |
-| FastAPI user-assigned identity | Foundry account | Foundry User | Read the endpoint version selector and immutable version metadata displayed by the demo surface. The Hosted Agent data plane evaluates `AIServices/agents/read` at the parent account scope. |
-| FastAPI user-assigned identity | Session ACR | AcrPull | Pull the deployed web image from the explicitly configured RBAC-mode registry. |
-| FastAPI user-assigned identity | Application Insights | Monitoring Metrics Publisher | Export FastAPI traces and metrics. |
+| FastAPI system-assigned identity | Foundry project | Foundry Agent Consumer | Invoke `contoso-travel` without broader development access. |
+| FastAPI system-assigned identity | Foundry account | Foundry User | Read the endpoint version selector and immutable version metadata displayed by the demo surface. The Hosted Agent data plane evaluates `AIServices/agents/read` at the parent account scope. |
+| FastAPI system-assigned identity | Session ACR | AcrPull | Pull the deployed web image from the explicitly configured RBAC-mode registry. |
+| FastAPI system-assigned identity | Application Insights | Monitoring Metrics Publisher | Export FastAPI traces and metrics. |
+
+The portal first deploys a public placeholder image with its system-assigned identity, then assigns these runtime roles. Only after that deployment completes does setup enable registry authentication with `identity: 'system'` and deploy the private portal image. `DefaultAzureCredential` selects the system-assigned identity without `AZURE_CLIENT_ID`. The identity is deleted with the Container App; recreating the app requires assigning roles to its new principal.
 
 ## Validation
 
