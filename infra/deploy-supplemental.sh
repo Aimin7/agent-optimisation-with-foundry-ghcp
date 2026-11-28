@@ -85,6 +85,12 @@ fi
 location="$(azd env get-value AZURE_LOCATION)"
 foundry_account="$(azd env get-value AZURE_AI_ACCOUNT_NAME)"
 foundry_project="$(azd env get-value AZURE_AI_PROJECT_NAME)"
+app_insights_id="$(azd env get-value AZURE_APPLICATION_INSIGHTS_RESOURCE_ID 2>/dev/null || true)"
+log_analytics_id="$(azd env get-value AZURE_LOG_ANALYTICS_WORKSPACE_RESOURCE_ID 2>/dev/null || true)"
+if [[ -z "$app_insights_id" || -z "$log_analytics_id" ]]; then
+  printf 'Foundry provider monitoring resources are missing. Run azd provision first.\n' >&2
+  exit 3
+fi
 contoso_configuration="$(azd env get-value CONTOSO_CONFIGURATION)"
 contoso_model_deployment="$(azd env get-value AZURE_AI_MODEL_DEPLOYMENT_NAME)"
 principal_id="$(az ad signed-in-user show --query id -o tsv)"
@@ -160,6 +166,8 @@ deployment_command=(az deployment group create
     environmentName="$environment_name" \
     foundryAccountName="$foundry_account" \
     projectName="$foundry_project" \
+    appInsightsName="${app_insights_id##*/}" \
+    logAnalyticsName="${log_analytics_id##*/}" \
     contosoConfiguration="$contoso_configuration" \
     contosoModelDeployment="$contoso_model_deployment" \
     principalId="$principal_id" \

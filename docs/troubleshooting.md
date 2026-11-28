@@ -304,6 +304,42 @@ Resume the same environment through `infra/02-setup.sh --suffix NNNNNN`; do not 
 
 <br/>
 
+## Setup fails waiting for the Foundry project data plane
+
+### Symptom
+
+`infra/02-setup.sh` stops at **Waiting for the Foundry project data plane** with:
+
+> `Identity(object id: ...) does not have permissions for Microsoft.CognitiveServices/accounts/AIServices/agents/read actions.`
+
+### Cause
+
+The readiness check lists agents as the signed-in presenter. Subscription **Owner** does not include Foundry data-plane actions; the presenter needs **Foundry Project Manager** on the Foundry account. Setup previously checked readiness before `deploy-supplemental.sh --agent-only` assigned that role.
+
+### Fix and recovery
+
+Setup now assigns the presenter's Foundry access first, then waits up to 10 minutes and retries `401` and `403` while the role assignment propagates. Resume the same environment through `infra/02-setup.sh --suffix NNNNNN`.
+
+<br/>
+
+## Supplemental deployment rejects a second App Insights connection
+
+### Symptom
+
+`infra/deploy-supplemental.sh` fails with:
+
+> `Multiple connection with same category (AppInsights) created, we only allow to have 1 connection for category (AppInsights)`
+
+### Cause
+
+The `microsoft.foundry` provider now creates Log Analytics, Application Insights, and the project's `azd-appinsights-*` connection during `azd provision`. Supplemental Bicep used to create a second workspace, component, and connection.
+
+### Fix and recovery
+
+Supplemental Bicep now reuses the provider's resources from `AZURE_APPLICATION_INSIGHTS_RESOURCE_ID` and `AZURE_LOG_ANALYTICS_WORKSPACE_RESOURCE_ID` and no longer creates a connection. A failed earlier attempt can leave unused `log-brk330-*` and `appi-brk330-*` resources; teardown removes them with the resource group. Resume through `infra/02-setup.sh --suffix NNNNNN`.
+
+<br/>
+
 ## Placeholder web revision reports Activation failed
 
 ### Symptom

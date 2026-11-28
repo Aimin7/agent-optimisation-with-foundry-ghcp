@@ -12,6 +12,12 @@ param foundryAccountName string
 @description('Foundry project provisioned by the microsoft.foundry provider.')
 param projectName string
 
+@description('Application Insights component provisioned by the microsoft.foundry provider.')
+param appInsightsName string
+
+@description('Log Analytics workspace provisioned by the microsoft.foundry provider.')
+param logAnalyticsName string
+
 @description('Selected immutable agent configuration identifier.')
 param contosoConfiguration string
 
@@ -70,28 +76,13 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-04-01-previ
   name: projectName
 }
 
-resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
-  name: 'log-brk330-${suffix}'
-  location: location
-  tags: tags
-  properties: {
-    sku: {
-      name: 'PerGB2018'
-    }
-    retentionInDays: 30
-  }
+// The microsoft.foundry provider creates these and the project's only App Insights connection.
+resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
+  name: logAnalyticsName
 }
 
-resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
-  name: 'appi-brk330-${suffix}'
-  location: location
-  tags: tags
-  kind: 'web'
-  properties: {
-    Application_Type: 'web'
-    WorkspaceResourceId: logAnalytics.id
-    IngestionMode: 'LogAnalytics'
-  }
+resource appInsights 'Microsoft.Insights/components@2020-02-02' existing = {
+  name: appInsightsName
 }
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = if (deployWebResources) {
@@ -106,26 +97,6 @@ resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = if (depl
     publicNetworkAccess: 'Enabled'
     anonymousPullEnabled: false
     roleAssignmentMode: 'LegacyRegistryPermissions'
-  }
-}
-
-resource projectInsightsConnection 'Microsoft.CognitiveServices/accounts/projects/connections@2025-04-01-preview' = {
-  parent: project
-  name: 'ApplicationInsights'
-  properties: {
-    category: 'AppInsights'
-    authType: 'ApiKey'
-    isSharedToAll: true
-    target: appInsights.id
-    credentials: {
-      key: appInsights.properties.ConnectionString
-    }
-    metadata: {
-      ApiType: 'AppInsights'
-      ResourceId: appInsights.id
-      ApplicationInsightsConnectionString: appInsights.properties.ConnectionString
-      InstrumentationKey: appInsights.properties.InstrumentationKey
-    }
   }
 }
 

@@ -169,24 +169,27 @@ client = AIProjectClient(
   credential=AzureCliCredential(),
   allow_preview=True,
 )
-for attempt in range(1, 31):
+attempts = 60
+# 401/403 are retried because new role assignments can take minutes to propagate.
+for attempt in range(1, attempts + 1):
   try:
     list(client.agents.list())
     print(f"Foundry project data plane ready after attempt {attempt}.")
     break
   except HttpResponseError as error:
-    if error.status_code not in {404, 409, 429, 500, 502, 503} or attempt == 30:
+    if error.status_code not in {401, 403, 404, 409, 429, 500, 502, 503} or attempt == attempts:
       raise
     print(
       f"Foundry project data plane not ready (HTTP {error.status_code}); "
-      f"retrying attempt {attempt}/30."
+      f"retrying attempt {attempt}/{attempts}."
     )
-    time.sleep(5)
+    time.sleep(10)
 PY
 }
 
-run_step 'Waiting for the Foundry project data plane' wait_for_foundry
+# Grant the presenter's Foundry access before the first agent read.
 run_step 'Preparing monitoring and agent access' bash infra/deploy-supplemental.sh --agent-only
+run_step 'Waiting for the Foundry project data plane' wait_for_foundry
 run_step 'Starting portal infrastructure in parallel' bash infra/deploy-supplemental.sh --start-web
 
 deploy_agent() {
