@@ -11,7 +11,7 @@ dataset:
   version: '1'
 evaluators:
   - name: brk330-travel-scorecard
-    version: '1'
+    version: '2'
 options:
   eval_model: gpt-5.4-mini
   optimization_model: gpt-5.4
