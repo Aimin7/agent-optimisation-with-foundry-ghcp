@@ -45,7 +45,6 @@ use_environment "$environment_arg"
 state_dir="$state_root/optimizer"
 mkdir -p "$state_dir"
 operation_id_file="$state_dir/operation-id.txt"
-config=".eval-optimizer.yaml"
 
 case "$phase" in
   submit)
@@ -58,33 +57,26 @@ case "$phase" in
     [[ -n "$version" ]] || fail 9 "$from_label has not been built yet in $environment_name."
     model="$(azd env get-value "BRK330_MODEL_$key")"
     agent_config="$(azd env get-value "BRK330_CONFIG_$key")"
-    .venv/bin/python - "$version" "$model" "$agent_config" "src/agent/$config" <<'PY'
+    # Hand the optimizer only the 12 practice rows, never the testing set.
+    .venv/bin/python - <<'PY'
 import json
-import sys
 from pathlib import Path
 
-import yaml
-
-version, model, agent_config, output = sys.argv[1:]
-settings = yaml.safe_load(Path("src/agent/eval.yaml").read_text(encoding="utf-8"))
-settings["name"] = "brk330-practice"
-settings["agent"].update(
-    {"version": version, "model": model, "config": f".agent_configs/{agent_config}/metadata.yaml"}
-)
-# The optimizer ignores max_samples, so hand it only the 12 practice rows, never the testing set.
 rows = [json.loads(line) for line in Path("data/questions/exploring.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
 practice = [row for row in rows if row.get("practice")]
 assert len(practice) == 12, f"expected 12 practice rows, found {len(practice)}"
-# eval update only uploads a folder of JSONL files, not a single file.
 practice_dir = Path("src/agent/.eval-practice")
 practice_dir.mkdir(exist_ok=True)
-for stale in practice_dir.glob("*.jsonl"):
-    stale.unlink()
 (practice_dir / "practice.jsonl").write_text("".join(json.dumps(row) + "\n" for row in practice), encoding="utf-8")
-settings["dataset"] = {"local_uri": ".eval-practice", "name": "brk330-practice", "version": "1"}
-settings["options"]["max_samples"] = 12
-Path(output).write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 PY
+    # The legacy eval.yaml config is no longer accepted, so read its settings and pass them as flags.
+    read -r evaluator eval_model optimize_model max_candidates < <(.venv/bin/python - <<'PY'
+import yaml
+settings = yaml.safe_load(open("src/agent/eval.yaml", encoding="utf-8"))
+options = settings["options"]
+print(settings["evaluators"][0]["name"], options["eval_model"], options["optimization_model"], options["max_candidates"])
+PY
+)
     log="$state_dir/submit.log"
     recorded_version="$(azd env get-value AGENT_CONTOSO_TRAVEL_VERSION)"
     source_metadata="src/agent/.agent_configs/$agent_config/metadata.yaml"
@@ -95,13 +87,15 @@ PY
     }
     trap restore_local_state EXIT
     azd env set AGENT_CONTOSO_TRAVEL_VERSION "$version" >/dev/null
-    printf 'Starting the optimizer from %s (contoso-travel version %s)...\n' "$from_label" "$version"
-    # optimize does not upload local_uri datasets, so register the practice set first.
-    upload_log="$state_dir/dataset-upload.log"
-    (cd src/agent && azd ai agent eval update --agent contoso-travel --config "$config" --dataset-only --no-prompt) 2>&1 | tee "$upload_log"
-    # eval update exits 0 even when the upload fails.
-    ! grep -q 'Failed to update' "$upload_log" || fail 8 "Could not upload the practice questions; read $upload_log."
-    (cd src/agent && azd ai agent optimize --agent contoso-travel --config "$config" --no-wait --no-prompt) | tee "$log"
+    printf 'Starting the optimizer from %s (contoso-travel version %s, model %s)...\n' "$from_label" "$version" "$model"
+    # The evaluator name resolves to its latest registered version.
+    (cd src/agent && azd ai agent optimize --agent contoso-travel \
+      --dataset .eval-practice/practice.jsonl \
+      --evaluator "$evaluator" \
+      --eval-model "$eval_model" \
+      --optimize-model "$optimize_model" \
+      --max-candidates "$max_candidates" \
+      --no-wait --no-prompt) 2>&1 | tee "$log"
     operation_id="$(grep -Eo 'opt_[A-Za-z0-9_-]+' "$log" | tail -1 || true)"
     [[ -n "$operation_id" ]] || fail 8 "No optimizer job ID returned; read $log."
     printf '%s\n' "$operation_id" > "$operation_id_file"
