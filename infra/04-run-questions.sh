@@ -51,5 +51,5 @@ printf 'Asking %s v%s (%s) the %s questions, %s time(s) each.\n' \
 extra=()
 [[ -z "$limit" ]] || extra+=(--limit "$limit")
 .venv/bin/python src/scripts/run_questions.py \
-  --set "$question_set" --version "$version" --repeats "$repeats" --parallel "$parallel" "${extra[@]}"
+  --set "$question_set" --version "$version" --repeats "$repeats" --parallel "$parallel" ${extra[@]+"${extra[@]}"}
 printf 'Wait a few minutes for traces to arrive before running Insights.\n'

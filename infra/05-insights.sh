@@ -45,7 +45,7 @@ save_file="$state_root/insights/findings.json"
 [[ "$label" == v1 ]] || save_file="$state_root/insights/findings-$label.json"
 
 .venv/bin/python src/scripts/run_agent_insights.py \
-  "${run_flag[@]}" \
+  ${run_flag[@]+"${run_flag[@]}"} \
   --lookback-hours "$lookback" \
   --model-deployment insights-judge \
   --project-endpoint "$project_endpoint" \

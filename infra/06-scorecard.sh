@@ -33,5 +33,5 @@ if (( ${#apply_flag[@]} )); then
   [[ -f "$state_root/questions/exploring-v1-latest.json" ]] || fail 9 'Run infra/04-run-questions.sh first; the scorecard is built from those traces.'
   [[ -f "$state_root/insights/findings.json" ]] || printf 'No saved Insights findings; drafting from traces and guidance only.\n'
 fi
-.venv/bin/python src/scripts/build_scorecard.py "${apply_flag[@]}" --project-endpoint "$project_endpoint"
+.venv/bin/python src/scripts/build_scorecard.py ${apply_flag[@]+"${apply_flag[@]}"} --project-endpoint "$project_endpoint"
 printf 'Open the draft under %s/scorecard/ and read it before scoring anything.\n' "$state_root"

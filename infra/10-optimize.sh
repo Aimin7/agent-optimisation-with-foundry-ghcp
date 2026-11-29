@@ -115,7 +115,7 @@ PY
     # Passing --project-endpoint returns an empty result; azd resolves the project itself.
     watch_flag=()
     [[ "$watch" != true ]] || watch_flag=(--watch)
-    (cd src/agent && azd ai agent optimize status "$operation_id" "${watch_flag[@]}" --no-prompt)
+    (cd src/agent && azd ai agent optimize status "$operation_id" ${watch_flag[@]+"${watch_flag[@]}"} --no-prompt)
     (cd src/agent && azd ai agent optimize status "$operation_id" --output json --no-prompt) > "$state_dir/status.json"
     printf '\nFull details saved to %s/status.json\n' "$state_dir"
     printf 'Read every candidate before choosing one. A higher practice score is a hint, not proof.\n'
