@@ -433,7 +433,11 @@ Start from the best-scoring version in Act 3. In the run shown in the deck, that
 bash infra/10-optimize.sh submit --from-label v1
 ```
 
-The optimizer proposes three instruction changes and tries each on the **12 practice questions**, never on the testing questions. That keeps the testing questions a fair final check. It grades each candidate with the same Rubric Evaluator scorecard, so its suggestions aim at the same dimensions Insights pointed to. The script records the job; check it with:
+The optimizer proposes three instruction changes and tries each on the **12 practice questions**, never on the testing questions. That keeps the testing questions a fair final check. It grades each candidate with the same Rubric Evaluator scorecard, so its suggestions aim at the same dimensions Insights pointed to.
+
+The script builds an optimization request in `src/agent/.eval-practice/request.yaml`. It explicitly selects `instructions` as the optimization target and pins the chosen agent version, baseline instructions/model, and scorecard version from `eval.yaml`. The legacy agent `eval.yaml` is not passed directly to the optimizer CLI.
+
+The script records the job; check it with:
 
 ```bash
 bash infra/10-optimize.sh status            # one look

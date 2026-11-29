@@ -57,26 +57,47 @@ case "$phase" in
     [[ -n "$version" ]] || fail 9 "$from_label has not been built yet in $environment_name."
     model="$(azd env get-value "BRK330_MODEL_$key")"
     agent_config="$(azd env get-value "BRK330_CONFIG_$key")"
-    # Hand the optimizer only the 12 practice rows, never the testing set.
-    .venv/bin/python - <<'PY'
+    # Use the request schema, not the removed agent eval.yaml schema.
+    .venv/bin/python - "$version" "$model" "$agent_config" <<'PY'
 import json
+import sys
 from pathlib import Path
 
+import yaml
+
+version, model, agent_config = sys.argv[1:]
+settings = yaml.safe_load(Path("src/agent/eval.yaml").read_text(encoding="utf-8"))
+options = settings["options"]
+config_dir = Path("src/agent/.agent_configs") / agent_config
+metadata = yaml.safe_load((config_dir / "metadata.yaml").read_text(encoding="utf-8"))
+instructions = (config_dir / metadata["instruction_file"]).read_text(encoding="utf-8")
 rows = [json.loads(line) for line in Path("data/questions/exploring.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
 practice = [row for row in rows if row.get("practice")]
-assert len(practice) == 12, f"expected 12 practice rows, found {len(practice)}"
+if len(practice) != 12:
+    raise ValueError(f"expected 12 practice rows, found {len(practice)}")
+if not instructions.strip():
+    raise ValueError("baseline instructions must not be empty")
 practice_dir = Path("src/agent/.eval-practice")
 practice_dir.mkdir(exist_ok=True)
 (practice_dir / "practice.jsonl").write_text("".join(json.dumps(row) + "\n" for row in practice), encoding="utf-8")
+request = {
+    "display_name": "brk330-practice",
+    "target_configuration": {"type": "foundry_agent", "name": settings["agent"]["name"], "version": version},
+    "optimization_model_configuration": {"model": options["optimization_model"]},
+    "optimization_configuration": {
+        "type": "agent_optimization",
+        "agent_optimization_space": {"target_attributes": ["instructions"]},
+        "baseline_agent_configuration": {"system_prompt": instructions, "current_model": model},
+        "candidate_search_configuration": {"max_candidates": options["max_candidates"]},
+        "evaluation_configuration": {
+            "training_set": {"type": "target_completion", "source": {"type": "inline", "test_cases": practice}},
+            "evaluators": settings["evaluators"],
+            "evaluation_model": {"model": options["eval_model"]},
+        },
+    },
+}
+(practice_dir / "request.yaml").write_text(yaml.safe_dump(request, sort_keys=False), encoding="utf-8")
 PY
-    # The legacy eval.yaml config is no longer accepted, so read its settings and pass them as flags.
-    read -r evaluator eval_model optimize_model max_candidates < <(.venv/bin/python - <<'PY'
-import yaml
-settings = yaml.safe_load(open("src/agent/eval.yaml", encoding="utf-8"))
-options = settings["options"]
-print(settings["evaluators"][0]["name"], options["eval_model"], options["optimization_model"], options["max_candidates"])
-PY
-)
     log="$state_dir/submit.log"
     recorded_version="$(azd env get-value AGENT_CONTOSO_TRAVEL_VERSION)"
     source_metadata="src/agent/.agent_configs/$agent_config/metadata.yaml"
@@ -88,13 +109,8 @@ PY
     trap restore_local_state EXIT
     azd env set AGENT_CONTOSO_TRAVEL_VERSION "$version" >/dev/null
     printf 'Starting the optimizer from %s (contoso-travel version %s, model %s)...\n' "$from_label" "$version" "$model"
-    # The evaluator name resolves to its latest registered version.
     (cd src/agent && azd ai agent optimize --agent contoso-travel \
-      --dataset .eval-practice/practice.jsonl \
-      --evaluator "$evaluator" \
-      --eval-model "$eval_model" \
-      --optimize-model "$optimize_model" \
-      --max-candidates "$max_candidates" \
+      --config .eval-practice/request.yaml \
       --no-wait --no-prompt) 2>&1 | tee "$log"
     operation_id="$(grep -Eo 'opt_[A-Za-z0-9_-]+' "$log" | tail -1 || true)"
     [[ -n "$operation_id" ]] || fail 8 "No optimizer job ID returned; read $log."
