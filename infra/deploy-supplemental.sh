@@ -191,7 +191,7 @@ if [[ "$mode" == "start-web" ]]; then
     --name "$web_deployment_name" \
     --query properties.provisioningState -o tsv 2>/dev/null || true)"
   if [[ "$deployment_state" == "Running" || "$deployment_state" == "Accepted" || "$deployment_state" == "Succeeded" ]]; then
-    printf 'Supplemental web deployment already %s.\n' "${deployment_state,,}"
+    printf 'Supplemental web deployment already %s.\n' "$(printf '%s' "$deployment_state" | tr '[:upper:]' '[:lower:]')"
     exit 0
   fi
   "${deployment_command[@]}" --no-wait >/dev/null

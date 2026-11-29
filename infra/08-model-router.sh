@@ -49,7 +49,7 @@ ensure_quality_router() {
   account="$(azd env get-value AZURE_AI_ACCOUNT_NAME)"
   url="https://management.azure.com/subscriptions/$subscription_id/resourceGroups/$resource_group/providers/Microsoft.CognitiveServices/accounts/$account/deployments/$deployment?api-version=2026-07-01"
   state="$(az rest --method get --url "$url" --query 'properties.routing.mode' -o tsv 2>/dev/null || true)"
-  if [[ "${state,,}" == "quality" ]]; then
+  if [[ "$(printf '%s' "$state" | tr '[:upper:]' '[:lower:]')" == "quality" ]]; then
     printf 'Reusing %s (routing mode: quality).\n' "$deployment"
     return
   fi

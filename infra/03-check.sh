@@ -131,15 +131,15 @@ project_assignments="$(az rest \
   -o json)"
 project_foundry_role_count="$(jq \
     --arg role_id "$foundry_user_role_id" \
-    --arg scope "${foundry_account_id,,}" \
-    '[.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$project_assignments")"
+    --arg scope "$foundry_account_id" \
+    '($scope | ascii_downcase) as $scope | [.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$project_assignments")"
 if (( project_foundry_role_count != 1 )); then
   not_ready 5 'Foundry project identity is missing Foundry User at account scope; Agent Insights cannot run reliably.'
 fi
 project_monitoring_role_count="$(jq \
     --arg role_id "$monitoring_reader_role_id" \
-    --arg scope "${app_insights_id,,}" \
-    '[.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$project_assignments")"
+    --arg scope "$app_insights_id" \
+    '($scope | ascii_downcase) as $scope | [.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$project_assignments")"
 if (( project_monitoring_role_count != 1 )); then
   not_ready 6 'Foundry project identity is missing Monitoring Reader on Application Insights.'
 fi
@@ -152,15 +152,15 @@ presenter_assignments="$(az rest \
   -o json)"
 presenter_manager_role_count="$(jq \
     --arg role_id "$foundry_project_manager_role_id" \
-    --arg scope "${foundry_account_id,,}" \
-    '[.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$presenter_assignments")"
+    --arg scope "$foundry_account_id" \
+    '($scope | ascii_downcase) as $scope | [.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$presenter_assignments")"
 if (( presenter_manager_role_count != 1 )); then
   not_ready 7 'Presenter is missing Foundry Project Manager at account scope, which Hosted Agent Insights requires.'
 fi
 presenter_monitoring_role_count="$(jq \
     --arg role_id "$monitoring_reader_role_id" \
-    --arg scope "${app_insights_id,,}" \
-    '[.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$presenter_assignments")"
+    --arg scope "$app_insights_id" \
+    '($scope | ascii_downcase) as $scope | [.[] | select((.properties.roleDefinitionId | ascii_downcase | endswith($role_id | ascii_downcase)) and (.properties.scope | ascii_downcase) == $scope)] | length' <<<"$presenter_assignments")"
 if (( presenter_monitoring_role_count != 1 )); then
   not_ready 8 'Presenter is missing Monitoring Reader on Application Insights.'
 fi
