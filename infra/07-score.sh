@@ -51,27 +51,8 @@ model="$(azd env get-value "BRK330_MODEL_$key")"
 config="$(azd env get-value "BRK330_CONFIG_$key")"
 [[ -f "src/agent/.agent_configs/$config/metadata.yaml" ]] || fail 10 "Config folder .agent_configs/$config is missing."
 
-config_file=".eval-$label.yaml"
-.venv/bin/python - "$version" "$model" "$config" "src/agent/$config_file" <<'PY'
-import sys
-from pathlib import Path
-
-import yaml
-
-version, model, config, output = sys.argv[1:]
-settings = yaml.safe_load(Path("src/agent/eval.yaml").read_text(encoding="utf-8"))
-settings["agent"].update(
-    {"version": version, "model": model, "config": f".agent_configs/{config}/metadata.yaml"}
-)
-Path(output).write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
-PY
-
 scores_dir="$state_root/scores"
 mkdir -p "$scores_dir"
-recorded_version="$(azd env get-value AGENT_CONTOSO_TRAVEL_VERSION)"
-restore_recorded_version() { azd env set AGENT_CONTOSO_TRAVEL_VERSION "$recorded_version" >/dev/null; }
-trap restore_recorded_version EXIT
-azd env set AGENT_CONTOSO_TRAVEL_VERSION "$version" >/dev/null
 
 stamp="$(date -u '+%Y%m%dT%H%M%SZ')"
 previous_rounds=0
@@ -83,10 +64,12 @@ for (( round = 1; round <= repeats; round++ )); do
   name="brk330-$label-$stamp-r$number"
   log="$scores_dir/$name.log"
   printf 'Scoring %s (version %s), round %d (%d of %d in this run)...\n' "$label" "$version" "$number" "$round" "$repeats"
-  (cd src/agent && azd ai agent eval run --agent contoso-travel --config "$config_file" --name "$name" --no-prompt) | tee "$log"
-  eval_id="$(grep -Eo 'eval_[A-Za-z0-9]+' "$log" | tail -1 || true)"
-  run_id="$(grep -Eo 'evalrun_[A-Za-z0-9]+' "$log" | tail -1 || true)"
-  [[ -n "$eval_id" && -n "$run_id" ]] || fail 11 "Could not find the eval and run IDs in $log."
+  # The Foundry Evals API pins the agent version; azd ai eval run start cannot.
+  .venv/bin/python src/scripts/score_version.py --version "$version" --name "$name" 2> >(tee "$log" >&2) > "$log.json" \
+    || fail 11 "Scoring failed; read $log."
+  eval_id="$(jq -r '.eval_id // empty' "$log.json")"
+  run_id="$(jq -r '.run_id // empty' "$log.json")"
+  [[ -n "$eval_id" && -n "$run_id" ]] || fail 11 "Could not find the eval and run IDs in $log.json."
   jq -nc --arg lbl "$label" --arg ver "$version" --arg eval_id "$eval_id" --arg run_id "$run_id" --arg name "$name" \
     '{"label": $lbl, "version": $ver, "eval_id": $eval_id, "run_id": $run_id, "name": $name}' >> "$scores_dir/runs.jsonl"
 done
