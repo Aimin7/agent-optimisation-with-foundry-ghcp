@@ -8,7 +8,10 @@
 | [`questions/exploring.jsonl`](questions/exploring.jsonl) | 36 questions for studying v1. Their traces feed Insights and the scorecard draft. |
 | [`questions/training.jsonl`](questions/training.jsonl) | 48 questions for collecting v1 answers to teach the smaller model. |
 | [`questions/testing.jsonl`](questions/testing.jsonl) | 24 questions kept aside to score every version the same way. |
-| [`scorecard-guidance.json`](scorecard-guidance.json) | What we tell Foundry matters when it drafts the scorecard. |
+| [`portal-prompts.json`](portal-prompts.json) | The four portal sample prompts. Each must match its exploring row word for word. |
+| [`scorecard.json`](scorecard.json) | The locked scorecard: the eight weighted dimensions and the 0.7 pass threshold that grade every version, the same in every environment. Step 06 registers it as `contoso-travel-scorecard`. |
+| [`scorecard-guidance.json`](scorecard-guidance.json) | What we tell Foundry matters when it drafts a scorecard of its own (`contoso-travel-scorecard-draft`) for comparison. |
+| [`model-prices.json`](model-prices.json) | Token prices per model deployment, with their source and date, for the cost per answer in `07-score compare`. |
 | [`fine-tuning-review.json`](fine-tuning-review.json) | The bar a v1 answer must clear before we teach it. |
 
 ## Three question sets, three jobs
@@ -23,7 +26,7 @@ Using the same questions to learn from and to grade with makes any version look 
 
 ### Exploring
 
-The first 12 rows (`"practice": true`, four per level) are the practice questions. The optimizer only sees these. They include the four portal scenarios word for word:
+The first 24 rows (`"practice": true`, eight per level) are the practice questions. The optimizer only sees these. They cover the kinds of request the testing questions ask about (time windows, accessibility, receipts and currencies, group trips, and requests to skip approval) in other cities, and they include the four portal scenarios word for word:
 
 | Row | Portal scenario | What a good answer does |
 |---|---|---|
@@ -32,7 +35,7 @@ The first 12 rows (`"practice": true`, four per level) are the practice question
 | `HERO-01` | Compliant Paris trip | Checks policy first, plans flights, hotel, and car that reconcile, and passes the policy result to the dry-run booking. |
 | `ACCESS-01` | Accessible Montreal trip | Finds the wheelchair-accessible hotel and hand-control car, and says plainly that no flight fits the time window. |
 
-The other 24 rows cover the same kinds of requests with different travelers, cities, and receipts.
+The other 12 rows cover the same kinds of requests with different travelers, cities, and receipts.
 
 ### Training
 
@@ -48,12 +51,12 @@ Each row has a `category` and a `split`. The review sheet in step 09 is pre-fill
 
 ### Testing
 
-The testing set uses scenarios that appear nowhere else: Toronto, Chicago, San Francisco, Madrid, Zurich, Tokyo, and receipts `REC-003` and `REC-004`. A version can only do well here by handling new situations, not by remembering familiar ones. [`src/scripts/questions.py`](../src/scripts/questions.py) checks these rules every time `infra/01-validate.sh` runs.
+The testing set uses scenarios that appear nowhere else: Toronto, Chicago, San Francisco, Madrid, Zurich, Tokyo, and receipts `REC-003` and `REC-004`. A version can only do well here by handling new situations, not by remembering familiar ones. [`src/scripts/validate-questions.cs`](../src/scripts/validate-questions.cs) checks these rules every time `scripts/01-validate` runs.
 
 ## Fixtures
 
-Generated copies under `src/agent/fixtures/` are packaging output and never the source of truth. Validate the originals with:
+The fixtures under [`fixtures/`](fixtures/README.md) are the only source of truth: the agent and portal images copy the folder as it is, and nothing generates copies elsewhere in the repository. Validate them from the repository root (the same command in bash and PowerShell):
 
 ```bash
-.venv/bin/python src/scripts/validate_fixtures.py
+dotnet run --file src/scripts/validate-fixtures.cs
 ```

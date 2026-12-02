@@ -1,4 +1,4 @@
-name: brk330-testing
+name: contoso-travel-testing
 agent:
   name: contoso-travel
   kind: hosted
@@ -7,16 +7,16 @@ agent:
   config: .agent_configs/baseline/metadata.yaml
 dataset:
   local_uri: ../../data/questions/testing.jsonl
-  name: brk330-testing
+  name: contoso-travel-testing
   version: '1'
 evaluators:
-  - name: brk330-travel-scorecard
-    version: '2'
+  - name: contoso-travel-scorecard
+    version: '1'
 options:
   eval_model: gpt-5.4-mini
   optimization_model: gpt-5.4
-  max_candidates: 3
-  pass_threshold: 0.5
+  max_candidates: 4
+  pass_threshold: 0.7
   max_samples: 24
   trace_days: 7
   generation_instruction: ../../data/scorecard-guidance.json
