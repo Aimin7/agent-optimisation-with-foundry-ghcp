@@ -5,8 +5,8 @@
 .DESCRIPTION
   1. Refuses azd environments that setup did not generate: main.bicep names the resource group rg-<environment>, so
      contoso-travel-NNNNNN keeps provisioning inside rg-contoso-travel-NNNNNN.
-  2. Checks the region's model catalog and quota with src/scripts/preflight.cs and keeps the full report in
-     .azure/<environment>/preflight.json.
+  2. Checks the region's model catalog and quota, and that a subscription that runs on credits builds the images
+     locally, with src/scripts/preflight.cs, and keeps the full report in .azure/<environment>/preflight.json.
   3. Records CONTOSO_CONFIGURATION (baseline when unset) and its CONTOSO_INSTRUCTION_SHA from
      src/scripts/config-info.cs; the portal settings (main.parameters.json) and the agent (azure.yaml) read both.
      Records CONTOSO_TOOLSET 1 (the original tools) when unset; the agent reads it too.
@@ -34,7 +34,7 @@ function Invoke-App {
 $environmentName = [string]$env:AZURE_ENV_NAME
 if ($environmentName -cnotmatch '\Acontoso-travel-[0-9]{6}\z') {
     [Console]::Error.WriteLine("Refusing to provision azd environment `"$environmentName`": session environments are named contoso-travel-NNNNNN.")
-    [Console]::Error.WriteLine('Create one with: pwsh -File scripts/02-setup.ps1')
+    [Console]::Error.WriteLine('Create one with: ./scripts/02-setup.ps1')
     exit 3
 }
 if (-not $env:AZURE_SUBSCRIPTION_ID -or -not $env:AZURE_LOCATION) {

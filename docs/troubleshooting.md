@@ -1,8 +1,10 @@
+🌐 **English** | [한국어](troubleshooting.ko.md)
+
 # Troubleshooting
 
-Record reproducible failures and verified fixes here as the session evolves. Include the symptom, root cause, validation evidence, and automation that prevents recurrence. Do not record credentials, connection strings, access tokens, or sensitive trace content.
+Run the commands from the repository root. Where bash and PowerShell differ, both are shown; the step scripts are listed by number, for example step 03 is `./scripts/03-check.sh` or, in PowerShell 7, `./scripts/03-check.ps1`.
 
-Run the commands from the repository root. Where bash and PowerShell differ, both are shown; the step scripts are listed by number, for example step 03 is `bash scripts/03-check.sh` or `pwsh -File scripts/03-check.ps1`.
+As the workshop evolves, record reproducible failures and verified fixes here. Include the symptom, root cause, validation evidence, and automation that prevents recurrence. Do not record credentials, connection strings, access tokens, or sensitive trace content.
 
 **Tools and shells**
 
@@ -17,7 +19,7 @@ Run the commands from the repository root. Where bash and PowerShell differ, bot
 - [The first agent deploy fails because the Foundry project isn't ready](#the-first-agent-deploy-fails-because-the-foundry-project-isnt-ready)
 - [Running azd up again adds an agent version](#running-azd-up-again-adds-an-agent-version)
 
-**The session steps**
+**The workshop steps**
 
 - [Agent Insights scan cannot start](#agent-insights-scan-cannot-start)
 - [Insights run fails with TooManyRequests](#insights-run-fails-with-toomanyrequests)
@@ -58,11 +60,18 @@ Every `.ps1` in `scripts/` and `infra/hooks/` starts with `#Requires -Version 7.
 
 ### Fix
 
-Install PowerShell 7.6 or later, check it with `pwsh --version`, and start the scripts with `pwsh -File`, which works from Windows PowerShell and Command Prompt too:
+Install PowerShell 7.6 or later:
 
 ```powershell
+# PowerShell
 winget install --id Microsoft.PowerShell --source winget
-pwsh -File scripts/02-setup.ps1
+```
+
+Then open PowerShell 7 (`pwsh`) in a new terminal, check that `pwsh --version` shows 7.6 or later, and run the script there:
+
+```powershell
+# PowerShell
+./scripts/02-setup.ps1
 ```
 
 On macOS and Linux, see [Shells in `scripts/README.md`](../scripts/README.md#shells); there you can also run the bash scripts. In VS Code, pick **PowerShell** (not **Windows PowerShell**) as the terminal profile.
@@ -111,17 +120,19 @@ Run locally, the agent (`azd ai agent run`) or the portal (`dotnet run --project
 
 ### Cause
 
-Both use `DefaultAzureCredential`. On a developer machine it tries several credentials in turn and uses the first one that returns a token, which can be a Visual Studio sign-in for another tenant rather than your Azure CLI sign-in. In Azure, the portal's settings pin `AZURE_TOKEN_CREDENTIALS=ManagedIdentityCredential`, and the hosted agent uses the platform's identity. The session scripts' .NET apps don't use `DefaultAzureCredential`; they use your Azure CLI and azd sign-ins.
+Both use `DefaultAzureCredential`. On a developer machine it tries several credentials in turn and uses the first one that returns a token, which can be a Visual Studio sign-in for another tenant rather than your Azure CLI sign-in. In Azure, the portal's settings pin `AZURE_TOKEN_CREDENTIALS=ManagedIdentityCredential`, and the hosted agent uses the platform's identity. The step scripts' .NET apps don't use `DefaultAzureCredential`; they use your Azure CLI and azd sign-ins.
 
 ### Fix
 
 Sign in with `az login` to the tenant of the subscription, and set `AZURE_TOKEN_CREDENTIALS=AzureCliCredential` for the process you start:
 
 ```bash
+# zsh/bash
 AZURE_TOKEN_CREDENTIALS=AzureCliCredential azd ai agent run --no-client
 ```
 
 ```powershell
+# PowerShell
 $env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
 azd ai agent run --no-client
 ```
@@ -176,13 +187,19 @@ and then builds locally, or fails when Docker isn't available:
 Azure Container Registry refused the remote build, and local fallback could not start because Docker is unavailable.
 ```
 
+Or preflight stops before setup or `azd provision` creates anything:
+
+```text
+Image builds: this subscription runs on credits (offer FreeTrial_2014-09-01, spending limit On), and ACR Tasks don't run on free credits. Set remoteBuild: false for both services in azure.yaml so azd builds the images locally with Docker, then start Docker and try again. See "Container images and ACR Tasks" in scripts/README.md.
+```
+
 ### Cause
 
 Both services in `azure.yaml` set `docker.remoteBuild: true`, so azd uploads the build context and builds the image with ACR Tasks in the environment's registry. Subscriptions funded by Azure free credits (Free Trial, Azure for Students, promotional credits) can't run ACR Tasks, and the registry refuses the run with `TasksOperationsNotAllowed`. azd 1.40.0 then falls back to a local Docker build and push. Other remote build failures, such as a failing `dotnet publish`, don't fall back; read the build log azd prints.
 
 ### Fix
 
-Start Docker Desktop or Docker Engine and run the same command again; `azure.yaml` stays as it is. To always build locally, set `remoteBuild: false` on both services. [Container images and ACR Tasks in `scripts/README.md`](../scripts/README.md#container-images-and-acr-tasks) shows the exact change, what a local build needs (BuildKit, `linux/amd64`, push rights to the registry), and why setup's validation then stops. A pay-as-you-go subscription runs ACR Tasks.
+Start Docker Desktop or Docker Engine and run the same command again; `azure.yaml` stays as it is. GitHub Codespaces and the Dev Container run Docker inside the container. To always build locally, set `remoteBuild: false` on both services; preflight asks for this when the subscription runs on credits. [Container images and ACR Tasks in `scripts/README.md`](../scripts/README.md#container-images-and-acr-tasks) shows the exact change and what a local build needs (BuildKit, `linux/amd64`, push rights to the registry). A pay-as-you-go subscription runs ACR Tasks.
 
 <br/>
 
@@ -200,20 +217,22 @@ or the first Hosted Agent deploy fails within seconds with `404 NotFound: Projec
 
 ### Cause
 
-The Foundry project's Azure resource is complete before its data-plane endpoint has finished registering, and the presenter's new **Foundry Project Manager** role takes minutes to propagate. Subscription **Owner** does not include Foundry data-plane actions. An immediate agent deploy races both.
+The Foundry project's Azure resource is complete before its data-plane endpoint has finished registering, and the signed-in account's new **Foundry Project Manager** role takes minutes to propagate. Subscription **Owner** does not include Foundry data-plane actions. An immediate agent deploy races both.
 
 ### Fix and recovery
 
-`platform-roles.bicep` assigns the presenter's Foundry access during provisioning. The `postprovision` hook then runs `src/scripts/foundry-ready.cs`, which lists the project's agents as you and retries `401`, `403`, `404`, `409`, `429`, `5xx`, and connection failures for up to 10 minutes before the agent deploy starts. Exit code 3 means it was still not ready after 10 minutes; 1 means a non-retryable answer.
+`platform-roles.bicep` assigns the signed-in account's Foundry access during provisioning. The `postprovision` hook then runs `src/scripts/foundry-ready.cs`, which lists the project's agents as you and retries `401`, `403`, `404`, `409`, `429`, `5xx`, and connection failures for up to 10 minutes before the agent deploy starts. Exit code 3 means it was still not ready after 10 minutes; 1 means a non-retryable answer.
 
 Resume the same environment; don't create another one:
 
 ```bash
-bash scripts/02-setup.sh --suffix NNNNNN
+# zsh/bash
+./scripts/02-setup.sh --suffix NNNNNN
 ```
 
 ```powershell
-pwsh -File scripts/02-setup.ps1 -Suffix NNNNNN
+# PowerShell
+./scripts/02-setup.ps1 -Suffix NNNNNN
 ```
 
 The environment keeps its subscription and region. Provisioning is idempotent, and the hook waits again before the agent deploy.
@@ -248,16 +267,16 @@ The deployment follows [Use Insights in Foundry (preview)](https://learn.microso
 
 | Principal or dependency | Required configuration | Repository automation |
 |---|---|---|
-| Interactive presenter using a Hosted Agent | **Foundry Project Manager** on the parent Foundry account | `infra/modules/platform-roles.bicep` |
-| Interactive presenter | **Monitoring Reader** on the connected Application Insights resource | `infra/modules/platform-roles.bicep` |
+| Signed-in account using a Hosted Agent | **Foundry Project Manager** on the parent Foundry account | `infra/modules/platform-roles.bicep` |
+| Signed-in account | **Monitoring Reader** on the connected Application Insights resource | `infra/modules/platform-roles.bicep` |
 | Foundry project managed identity | **Foundry User** on the parent Foundry account | `infra/modules/platform-roles.bicep` |
 | Foundry project managed identity | **Monitoring Reader** on the connected Application Insights resource | `infra/modules/platform-roles.bicep` |
 | Hosted Agent identity | **Monitoring Reader** on the connected Application Insights resource | the agent's `postdeploy` hook (`infra/hooks/agent-postdeploy.*`) |
 | Judge model | GPT-5 or newer deployment that the Insights backend supports | `infra/main.parameters.json` deploys `insights-judge` (`gpt-5.6-sol`, GlobalStandard capacity 500) during setup; step 05 selects it |
 | Telemetry | Recent representative traces for the exact agent | Step 04 (exploring set, 3 repeats) |
-| Project connection | Shared `ApplicationInsights` connection targeting the session component | `infra/modules/monitoring.bicep` (ejected) |
+| Project connection | Shared `ApplicationInsights` connection targeting the environment's Application Insights component | `infra/modules/monitoring.bicep` (ejected) |
 
-The presenter might also inherit **Foundry User** from a broader scope. That does not replace the documented **Foundry Project Manager** requirement for Hosted Agent Insights.
+The signed-in account might also inherit **Foundry User** from a broader scope. That does not replace the documented **Foundry Project Manager** requirement for Hosted Agent Insights.
 
 If `AppGenAIContent` is configured as a protected table, every identity that reads protected content also needs **Privileged Monitoring Data Reader**. Do not assign that privileged role by default. First verify that table protection is enabled, then scope the role to Application Insights for resource-scoped queries or to the Log Analytics workspace for workspace-scoped queries. In the validated test environment, the `protectGenAISensitiveData` feature is not registered, so the privileged role is not required.
 
@@ -280,7 +299,7 @@ If the scan still fails after every check passes, capture the subscription and p
 - The scan requires a configured GPT-5-or-newer judge deployment. Mini and nano variants are supported, but a larger model is recommended for insight quality.
 - A successful empty Insights retrieval means no findings were generated. It is different from a scan dependency failure.
 - In the validated environment, runs using `gpt-5.4` failed immediately with `ServiceUnavailable`; switching the monitor to `insights-judge` backed by `gpt-5.6-sol` succeeded. A model can satisfy the broad GPT-5-or-newer documentation and still be unavailable to the preview Insights backend.
-- The judge is deployed by setup so nobody loses time deploying it by hand during the session. If a region lacks `gpt-5.6-sol`, preflight stops before any resources are created.
+- The judge is deployed by setup so nobody loses time deploying it by hand during the workshop. If a region lacks `gpt-5.6-sol`, preflight stops before any resources are created.
 
 <br/>
 
@@ -368,7 +387,7 @@ Multiple training prompts report the same `Session` and `Conversation` identifie
 
 ### Cause and fix
 
-`azd ai agent invoke` persists sessions per agent by default. Reusing one conversation contaminates otherwise independent SFT examples with earlier turns.
+`azd ai agent invoke` persists sessions per agent by default. Reusing one conversation contaminates otherwise independent supervised fine-tuning (SFT) examples with earlier turns.
 
 `src/scripts/run-questions.cs` (used by steps 04 and 09) invokes the pinned version with both `--new-session` and `--new-conversation`. Spot-check the first two saved answers for different conversation IDs before letting a long run continue.
 
@@ -421,7 +440,7 @@ After correcting the training type, `gpt-5.4-mini` returns:
 
 The live catalog's `globalFineTune=true` capability does not imply that supervised fine-tuning is supported. This trace corpus is reviewed input/output data for SFT, not a calibrated reinforcement dataset and grader.
 
-For the December 2026 delivery window, the approved student base is `gpt-4.1-mini` version `2025-04-14`. It supports supervised and global fine-tuning, Responses, and Agents v2. Its live catalog retirement date for both fine-tuning and inference is April 14, 2027. Setup deploys a capacity-100 base, preflight checks the `globalFineTune` capability, and step 09 checks the fine-tuning quota before submitting at least 30 training and 6 validation reviewed answers.
+As of December 2026, this repository uses `gpt-4.1-mini` version `2025-04-14` as the student base. It supports supervised and global fine-tuning, Responses, and Agents v2. Its live catalog retirement date for both fine-tuning and inference is April 14, 2027. Setup deploys a capacity-100 base, preflight checks the `globalFineTune` capability, and step 09 checks the fine-tuning quota before submitting at least 30 training and 6 validation reviewed answers.
 
 If job creation fails, no job ID is persisted. Rerun `curate` after any model-contract change so provenance records the correct student base, then rerun `submit`. Earlier uploaded files may remain in Foundry, but the script never deletes them or mistakes them for a completed training job.
 
@@ -462,6 +481,12 @@ azd writes the job's starting point into `src/agent/.agent_configs/baseline/` on
 Step 10 copies `src/agent/.agent_configs/` before each `submit` and `apply`, then puts back every folder azd changed and prints `Kept .agent_configs/baseline as it was; ...`. `apply` keeps only the new candidate's folder. If you ran `azd ai agent optimize` yourself, put the folder back before you deploy another version:
 
 ```bash
+# zsh/bash
+git checkout -- src/agent/.agent_configs/baseline/
+```
+
+```powershell
+# PowerShell
 git checkout -- src/agent/.agent_configs/baseline/
 ```
 
@@ -474,7 +499,7 @@ git checkout -- src/agent/.agent_configs/baseline/
 - Use **Foundry Agent Consumer** at project or agent scope for applications that only invoke an endpoint.
 - The Travel Concierge Portal additionally receives **Foundry User** at account scope because it reads the active endpoint selector and immutable version metadata. An invocation-only application should omit that role.
 - Do not use **Azure AI Developer** for current Foundry projects or Hosted Agents; Microsoft documents it for Azure Machine Learning workspaces and earlier Foundry hubs.
-- Environments from earlier iterations can keep redundant assignments. Fresh deployments follow the [RBAC section of `infra/README.md`](../infra/README.md#rbac). The session scripts never touch resource groups other than `rg-contoso-travel-NNNNNN`.
+- Environments from earlier iterations can keep redundant assignments. Fresh deployments follow the [RBAC section of `infra/README.md`](../infra/README.md#rbac). The step scripts never touch resource groups other than `rg-contoso-travel-NNNNNN`.
 - The portal pulls its image with its system-assigned identity. `infra/modules/web-lookups.bicep` reads the registry's permissions mode and picks the pull role: **AcrPull** in the default mode, or **Container Registry Repository Reader** when the registry uses **RBAC Registry + ABAC Repository Permissions** (`AbacRepositoryPermissions`), which ignores AcrPull. Step 03 checks the same rule.
 
 <br/>

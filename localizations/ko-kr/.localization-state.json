@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": {
+      "source_commit": "38df1c1fb475688e2b029103f5135481ff0bc30b",
+      "source_sha256": "303bd44aee43a765e8720e64e1ef2d554f2c3f59b015edbfd9ebf360f57f9a64",
+      "localized_sha256": "b9a781f428a04a3538e678634751855ac4e6bfca1bc95e49dccd436c73d69bf9"
+    },
+    "instructions/README.md": {
+      "source_commit": "38df1c1fb475688e2b029103f5135481ff0bc30b",
+      "source_sha256": "af9c87469c08a46cda23eb822b14b58700e08f78f63e645d9512730a6a6b7489",
+      "localized_sha256": "545cff6aac4d55fc764df658df777bece124c6a93a9cf483a535d89c315eeaa8"
+    },
+    "docs/troubleshooting.md": {
+      "source_commit": "38df1c1fb475688e2b029103f5135481ff0bc30b",
+      "source_sha256": "e873f7d1bda42dac89937c5ae99921d7262fd0a1e714ed5a7f7b2088f5b1ca9d",
+      "localized_sha256": "81f84e400ff293a48b6924fc181b3bf679ba7ea6b76dde08ae35bf47d12934a9"
+    },
+    "instructions/facilitator-notes.md": {
+      "source_commit": "38df1c1fb475688e2b029103f5135481ff0bc30b",
+      "source_sha256": "c5a3864cce2b810b463879b2ff02f05b6b77f9e1f6a41dd18936e75dc36eb9a4",
+      "localized_sha256": "856896774d7d3b21f7f77869b49000262ef72459eacdab38e6f2015e9f48c88c"
+    }
+  }
+}

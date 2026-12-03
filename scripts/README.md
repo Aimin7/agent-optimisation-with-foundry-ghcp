@@ -14,7 +14,7 @@ Make it scale               10 optimize -> 11 promote (v3)     -> 07 score v3
 Clean up                    12 teardown
 ```
 
-Run every script from the repository root: `bash scripts/02-setup.sh` in bash, or `pwsh -File scripts/02-setup.ps1` in PowerShell. The models setup deploys and who needs which role are described in [`infra/README.md`](../infra/README.md).
+Run every script from the repository root: `./scripts/02-setup.sh` in zsh or bash, or `./scripts/02-setup.ps1` in PowerShell 7. The models setup deploys and who needs which role are described in [`infra/README.md`](../infra/README.md).
 
 > **`scripts/` or `src/scripts/`?** This root `scripts/` folder holds the shell entry points you run, one per step. [`src/scripts/`](../src/scripts/README.md) holds the .NET apps those steps call; you rarely run them directly.
 
@@ -38,7 +38,7 @@ Run every script from the repository root: `bash scripts/02-setup.sh` in bash, o
 Helpers you do not run directly:
 
 - [`_common.sh`](_common.sh) and [`_common.ps1`](_common.ps1) hold the shared sign-in check, safety checks, version labels, and the helper that runs the .NET apps.
-- [`preflight.sh`](preflight.sh) and [`preflight.ps1`](preflight.ps1) check the toolchain, both sign-ins, the region's model catalog, and quota. Setup and the `preprovision` hook run the same checks.
+- [`preflight.sh`](preflight.sh) and [`preflight.ps1`](preflight.ps1) check the toolchain, both sign-ins, the region's model catalog, and quota, and that a subscription that runs on credits builds the images locally. Setup and the `preprovision` hook run the same checks.
 - The azd hooks in [`infra/hooks/`](../infra/hooks/), one bash and one PowerShell file each, run during azd commands: `preprovision` (environment name, preflight, instruction SHA), `postprovision` (waits for the Foundry data plane), the agent's `postdeploy` (records v1 and gives the Hosted Agent identity its role), `postup` (the deployment check), and `predown` (deletes the model deployments before `azd down`). [`infra/README.md`](../infra/README.md) describes the Bicep they run around.
 - [`src/scripts/switch-agent-version.cs`](../src/scripts/switch-agent-version.cs) shows or changes which version the portal uses; step 11 `go-live` runs it.
 
@@ -57,7 +57,7 @@ The version of Windows PowerShell that is required by the script does not match 
 Windows PowerShell 5.1.26100.9711.
 ```
 
-Install PowerShell 7.6 or later, check it with `pwsh --version`, and start the scripts with `pwsh -File`, which works from any shell:
+Install PowerShell 7.6 or later, check it with `pwsh --version`, and run the scripts in it (`pwsh`):
 
 - **Windows:** `winget install --id Microsoft.PowerShell --source winget`
 - **macOS:** `brew install powershell` with [Homebrew](https://brew.sh), or the package from [Install PowerShell on macOS](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-macos)
@@ -81,7 +81,7 @@ Each PowerShell option is the bash option in PascalCase, without the dashes (`--
 | `--teacher-label v1\|v3\|v3-tools` | `-TeacherLabel v1\|v3\|v3-tools` | 09 |
 | `--from-label`, `--candidate ID`, `--watch` | `-FromLabel`, `-Candidate ID`, `-Watch` | 10 (`--candidate` also 11) |
 
-Phases and subcommands are the same words in both shells, for example `bash scripts/07-score.sh run --label v1` and `pwsh -File scripts/07-score.ps1 run -Label v1`.
+Phases and subcommands are the same words in both shells, for example `./scripts/07-score.sh run --label v1` and `./scripts/07-score.ps1 run -Label v1`.
 
 PowerShell binds the parameters itself, so it is a little more forgiving than bash (it accepts unambiguous shortened names, such as `-Rep 1`) and reports some mistakes itself: a parameter without its value, such as `-Repeats` at the end of the line, stops with PowerShell's own error and exit code 1, where bash says which value is missing and exits 2.
 
@@ -90,6 +90,12 @@ PowerShell binds the parameters itself, so it is a little more forgiving than ba
 The shell scripts only check their arguments, select the azd environment, and call the logic in order. The logic lives in .NET file-based apps under [`src/scripts/`](../src/scripts/README.md), plus [`src/training/trace-dataset.cs`](../src/training/trace-dataset.cs) for step 09. `contoso_app` in `_common.sh` and `Invoke-ContosoApp` in `_common.ps1` run one app the same way you would:
 
 ```bash
+# zsh/bash
+dotnet run --file src/scripts/<app>.cs -- <arguments>
+```
+
+```powershell
+# PowerShell
 dotnet run --file src/scripts/<app>.cs -- <arguments>
 ```
 
@@ -117,21 +123,25 @@ Every version changes one thing from the version it starts from. Only `go-live` 
 ## Getting started
 
 ```bash
-bash scripts/02-setup.sh
+# zsh/bash
+./scripts/02-setup.sh
 ```
 
 ```powershell
-pwsh -File scripts/02-setup.ps1
+# PowerShell
+./scripts/02-setup.ps1
 ```
 
 Press Enter to keep the proposed subscription and `eastus2`, then confirm. For automation:
 
 ```bash
-bash scripts/02-setup.sh --subscription "<subscription-name-or-id>" --location eastus2 --yes
+# zsh/bash
+./scripts/02-setup.sh --subscription "<subscription-name-or-id>" --location eastus2 --yes
 ```
 
 ```powershell
-pwsh -File scripts/02-setup.ps1 -Subscription "<subscription-name-or-id>" -Location eastus2 -Yes
+# PowerShell
+./scripts/02-setup.ps1 -Subscription "<subscription-name-or-id>" -Location eastus2 -Yes
 ```
 
 `CONTOSO_SUBSCRIPTION` and `CONTOSO_LOCATION` set the defaults too; the options override them. If setup stops partway, rerun it with the suffix it prints (`--suffix NNNNNN`, `-Suffix NNNNNN`). A resumed environment keeps its subscription and region, and once v1 exists setup runs `azd provision` and `azd deploy web` instead of `azd up`, so it never creates a second agent version.
@@ -142,7 +152,7 @@ Every later script uses the selected azd environment. Pass `--environment contos
 
 ## Container images and ACR Tasks
 
-Both images are built from their Dockerfiles in the environment's container registry, so you don't need Docker. In [`azure.yaml`](../azure.yaml), both services use `language: docker` and a `docker` block with `remoteBuild: true`; the build context is the repository root, and a `Dockerfile.dockerignore` next to each Dockerfile limits what is uploaded:
+Both images are built from their Dockerfiles in the environment's container registry, so you usually don't need Docker. In [`azure.yaml`](../azure.yaml), both services use `language: docker` and a `docker` block with `remoteBuild: true`; the build context is the repository root, and a `Dockerfile.dockerignore` next to each Dockerfile limits what is uploaded:
 
 ```yaml
 services:
@@ -159,6 +169,8 @@ services:
 ```
 
 A remote build uploads the context and runs the build with ACR Tasks. Some subscriptions don't allow ACR Tasks. Then the registry refuses the build with `TasksOperationsNotAllowed`, and azd 1.40.0 falls back to building the image locally with Docker and pushing it: it warns `ACR refused the build request with TasksOperationsNotAllowed. Building locally with Docker.` If Docker isn't running, the deploy fails with `Azure Container Registry refused the remote build, and local fallback could not start because Docker is unavailable.` So the simplest fix is to start Docker and run the same command again; `azure.yaml` stays as it is.
+
+Subscriptions that run on credits are the usual case: ACR doesn't run tasks that free credits pay for. Preflight looks for them before setup or `azd provision` creates anything. When the subscription's spending limit is on, or its offer is a free or promotional one (Free Trial, Azure for Students, Azure Pass, sponsorship), and a service still has `remoteBuild: true`, preflight stops with NOT READY and asks you to build locally.
 
 To always build locally instead, set `remoteBuild: false` on both services and leave `path` and `context` as they are:
 
@@ -177,13 +189,13 @@ To always build locally instead, set `remoteBuild: false` on both services and l
 
 A local build needs:
 
-- Docker Desktop or Docker Engine, running, with BuildKit (the default builder), which reads the `Dockerfile.dockerignore` files. Without it, the whole repository is sent as the build context.
+- Docker Desktop or Docker Engine, running, with BuildKit (the default builder), which reads the `Dockerfile.dockerignore` files. Without it, the whole repository is sent as the build context. GitHub Codespaces and the Dev Container run Docker inside the container (the `docker-in-docker` feature).
 - Enough disk and network for the .NET SDK and ASP.NET base images and the NuGet packages.
 - `linux/amd64` images: azd builds with `--platform linux/amd64` by default. On Apple silicon, Docker builds them with emulation, which is slower.
 - The right to push to the environment's registry. The Owner role that setup needs covers it in the registry's default permissions mode (see [RBAC in `infra/README.md`](../infra/README.md#rbac)), and azd signs in to the registry with your azd account.
 - Network access from your machine to the registry. The template keeps its public endpoint on.
 
-`scripts/01-validate` expects `remoteBuild: true` for both services. After the change, its configuration check reports `azure.yaml: services.contoso-travel.docker should be ...`, and setup, which runs `01-validate` first, stops there. Deploy with `azd up` for the first environment, and with `azd deploy` or steps 08 to 11 afterwards; those don't run `01-validate`. Set `remoteBuild: true` again before you commit. The verified runs used remote builds only.
+`scripts/01-validate` accepts `remoteBuild: true` or `false`, as long as both services use the same value; otherwise its configuration check reports `azure.yaml: services.web.docker should be ...`. This repository keeps `remoteBuild: true`, and the verified runs used remote builds only.
 
 ## Safety
 
