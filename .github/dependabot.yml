@@ -41,6 +41,10 @@ updates:
     directory: "/site"
     schedule:
       interval: "weekly"
+    # Remove when @astrojs/check supports TypeScript 7.
+    ignore:
+      - dependency-name: "typescript"
+        versions: ["7.x"]
     groups:
       npm:
         patterns: ["*"]
